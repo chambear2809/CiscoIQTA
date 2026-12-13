@@ -1,0 +1,6 @@
+<nav search_view="search">
+  <view name="cisco_iq_inventory" default="true" label="Inventory Overview" />
+  <view name="cisco_iq_lifecycle" label="Lifecycle and Coverage" />
+  <view name="cisco_iq_findings" label="Assessment Findings" />
+  <view name="cisco_iq_collection_health" label="Collection Health" />
+</nav>

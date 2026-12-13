@@ -1,0 +1,11 @@
+{
+  "name": "ciscoiqta-splunk-smoke-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}
