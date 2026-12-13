@@ -209,16 +209,16 @@ class CollectorTests(unittest.TestCase):
             "lastDateOfSupport": (today + timedelta(days=10)).isoformat() + "T00:00:00Z",
             "alreadyPast": (today - timedelta(days=1)).isoformat() + "T00:00:00Z",
         }}
-        event = cisco_iq.event_payload(record, "cisco_iq:lifecycle", "lab", "US", "/api/product/v1/hardwareEndOfLifeBulletins", "snap")
+        event = cisco_iq.event_payload(record, "cisco:ig:lifecycle", "lab", "US", "/api/product/v1/hardwareEndOfLifeBulletins", "snap")
         self.assertEqual(event["next_milestone_name"], "lastDateOfSupport")
         self.assertEqual(event["bulletin_number"], "HW-001")
         self.assertEqual(event["product_id"], "PID-001")
 
     def test_procedure_and_bulletin_relationships_normalize_for_findings_drilldown(self):
-        finding = cisco_iq.event_payload({"id": "finding-1", "procedure": "/system/v1/procedureDefs/procedure-7"}, "cisco_iq:finding", "lab", "US", "/api/assessment/v1/findings", "snap")
-        procedure = cisco_iq.event_payload({"id": "procedure-7", "procedureId": "logical-7", "title": "Check for advisory impact", "detail": [{"_type": "system.securityAdvisoryProcedureDetails", "securityAdvisory": "/product/v1/securityAdvisories/advisory-9"}]}, "cisco_iq:procedure", "lab", "US", "/api/system/v1/procedureDefs", "snap")
-        advisory = cisco_iq.event_payload({"id": "advisory-9", "advisoryId": "CSCxx12345", "headline": "Synthetic advisory", "severity": "HIGH"}, "cisco_iq:advisory", "lab", "US", "/api/product/v1/securityAdvisories", "snap")
-        notice = cisco_iq.event_payload({"id": "notice-3", "fieldNoticeId": "FN-123", "problemDescription": "Synthetic corrective action", "impactRating": "HIGH"}, "cisco_iq:field_notice", "lab", "US", "/api/product/v1/fieldNotices", "snap")
+        finding = cisco_iq.event_payload({"id": "finding-1", "procedure": "/system/v1/procedureDefs/procedure-7"}, "cisco:ig:finding", "lab", "US", "/api/assessment/v1/findings", "snap")
+        procedure = cisco_iq.event_payload({"id": "procedure-7", "procedureId": "logical-7", "title": "Check for advisory impact", "detail": [{"_type": "system.securityAdvisoryProcedureDetails", "securityAdvisory": "/product/v1/securityAdvisories/advisory-9"}]}, "cisco:ig:procedure", "lab", "US", "/api/system/v1/procedureDefs", "snap")
+        advisory = cisco_iq.event_payload({"id": "advisory-9", "advisoryId": "CSCxx12345", "headline": "Synthetic advisory", "severity": "HIGH"}, "cisco:ig:advisory", "lab", "US", "/api/product/v1/securityAdvisories", "snap")
+        notice = cisco_iq.event_payload({"id": "notice-3", "fieldNoticeId": "FN-123", "problemDescription": "Synthetic corrective action", "impactRating": "HIGH"}, "cisco:ig:field_notice", "lab", "US", "/api/product/v1/fieldNotices", "snap")
         self.assertEqual(finding["procedure_id"], "procedure-7")
         self.assertEqual(procedure["security_advisory_id"], "advisory-9")
         self.assertEqual(advisory["advisory_entity_id"], procedure["security_advisory_id"])
@@ -228,8 +228,8 @@ class CollectorTests(unittest.TestCase):
 
     def test_snapshot_timestamp_and_collection_interval_are_explicit(self):
         collected = "2026-12-13T20:00:00Z"
-        first = cisco_iq.event_payload({"id": "a"}, "cisco_iq:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap", collected)
-        second = cisco_iq.event_payload({"id": "b"}, "cisco_iq:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap", collected)
+        first = cisco_iq.event_payload({"id": "a"}, "cisco:ig:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap", collected)
+        second = cisco_iq.event_payload({"id": "b"}, "cisco:ig:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap", collected)
         health = cisco_iq.collection_event("lab", "US", "/api/asset/v1/physicalAssets", "snap", "success", True, 1, 2, interval_seconds=900)
         self.assertEqual(first["collected_at"], second["collected_at"])
         self.assertEqual(first["snapshot_id"], second["snapshot_id"])
@@ -275,24 +275,24 @@ class CollectorTests(unittest.TestCase):
 
     def test_partial_postal_location_is_preserved(self):
         record = {"id": "asset-1", "location": {"address": {"street": "1 Main St", "postalCode": "10001"}}}
-        event = cisco_iq.event_payload(record, "cisco_iq:asset", "lab", "US", "/assets", "snap")
+        event = cisco_iq.event_payload(record, "cisco:ig:asset", "lab", "US", "/assets", "snap")
         self.assertEqual(event["location"], "1 Main St, 10001")
 
     def test_criticality_and_coverage_navigation_objects_are_flattened(self):
         record = {"id": "asset-1", "criticality": {"importance": "high", "role": "core"}, "coverages": {"href": "/api/asset/v1/physicalAssets/asset-1/coverages", "items": [{"href": "/api/asset/v1/coverages/cov-1"}], "next": None}}
-        event = cisco_iq.event_payload(record, "cisco_iq:asset", "lab", "US", "/assets", "snap")
+        event = cisco_iq.event_payload(record, "cisco:ig:asset", "lab", "US", "/assets", "snap")
         self.assertEqual(event["criticality_importance"], "high")
         self.assertEqual(event["criticality_role"], "core")
         self.assertEqual(event["coverage_refs"], ["cov-1"])
         self.assertEqual(event["coverage_href"], "/api/asset/v1/physicalAssets/asset-1/coverages")
 
         list_response = {"id": "asset-2", "coverage": {"items": [{"id": "cov-2"}, {}], "next": None}}
-        normalized = cisco_iq.event_payload(list_response, "cisco_iq:asset", "lab", "US", "/assets", "snap")
+        normalized = cisco_iq.event_payload(list_response, "cisco:ig:asset", "lab", "US", "/assets", "snap")
         self.assertEqual(normalized["coverage_refs"], ["cov-2"])
         self.assertNotIn("coverage_href", normalized)
 
         href_only = {"id": "asset-3", "coverages": {"href": "/api/asset/v1/physicalAssets/asset-3/coverages", "next": None}}
-        href_event = cisco_iq.event_payload(href_only, "cisco_iq:asset", "lab", "US", "/assets", "snap")
+        href_event = cisco_iq.event_payload(href_only, "cisco:ig:asset", "lab", "US", "/assets", "snap")
         self.assertNotIn("coverage_refs", href_event)
         self.assertEqual(href_event["coverage_href"], "/api/asset/v1/physicalAssets/asset-3/coverages")
 
@@ -308,7 +308,7 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(len(list(Path(tmp).glob("*.json"))), 1)
 
     def test_event_contract_and_incomplete_health(self):
-        payload = cisco_iq.event_payload({"id": "synthetic-asset"}, "cisco_iq:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
+        payload = cisco_iq.event_payload({"id": "synthetic-asset"}, "cisco:ig:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
         self.assertTrue(payload["collection_complete"])
         self.assertEqual(payload["cisco_iq"]["id"], "synthetic-asset")
         health = cisco_iq.collection_event("lab", "US", "/api/asset/v1/physicalAssets", "snap", "error", False, error="HTTPError")
@@ -316,9 +316,9 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(health["error"], "HTTPError")
 
     def test_normalized_ids_preserve_record_type_and_finding_asset_reference(self):
-        asset = cisco_iq.event_payload({"id": "asset-1"}, "cisco_iq:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
-        finding = cisco_iq.event_payload({"id": "finding-1", "asset": {"id": "asset-1"}}, "cisco_iq:finding", "lab", "US", "/api/assessment/v1/findings", "snap")
-        coverage = cisco_iq.event_payload({"id": "coverage-1", "status": "active"}, "cisco_iq:coverage", "lab", "US", "/api/asset/v1/coverages", "snap")
+        asset = cisco_iq.event_payload({"id": "asset-1"}, "cisco:ig:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
+        finding = cisco_iq.event_payload({"id": "finding-1", "asset": {"id": "asset-1"}}, "cisco:ig:finding", "lab", "US", "/api/assessment/v1/findings", "snap")
+        coverage = cisco_iq.event_payload({"id": "coverage-1", "status": "active"}, "cisco:ig:coverage", "lab", "US", "/api/asset/v1/coverages", "snap")
         self.assertEqual(asset["asset_id"], "asset-1")
         self.assertEqual(finding["finding_id"], "finding-1")
         self.assertEqual(finding["asset_id"], "asset-1")
@@ -326,12 +326,12 @@ class CollectorTests(unittest.TestCase):
         self.assertNotIn("coverage_id", asset)
 
     def test_entity_reference_strings_and_location_objects_are_normalized(self):
-        finding = cisco_iq.event_payload({"id": "f-1", "asset": "/asset/v1/physicalAssets/opaque-asset-id"}, "cisco_iq:finding", "lab", "US", "/api/assessment/v1/findings", "snap")
-        asset = cisco_iq.event_payload({"id": "a-1", "telemetryLocation": {"id": "/location/v1/locations/site-42", "name": "HQ"}}, "cisco_iq:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
+        finding = cisco_iq.event_payload({"id": "f-1", "asset": "/asset/v1/physicalAssets/opaque-asset-id"}, "cisco:ig:finding", "lab", "US", "/api/assessment/v1/findings", "snap")
+        asset = cisco_iq.event_payload({"id": "a-1", "telemetryLocation": {"id": "/location/v1/locations/site-42", "name": "HQ"}}, "cisco:ig:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
         self.assertEqual(finding["asset_id"], "opaque-asset-id")
         self.assertEqual(finding["asset_ref"], "/asset/v1/physicalAssets/opaque-asset-id")
         self.assertEqual(asset["location"], "HQ")
-        address_only = cisco_iq.event_payload({"id": "a-2", "telemetryLocation": {"address": {"city": "Raleigh", "stateOrProvince": "NC", "country": "US"}}}, "cisco_iq:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
+        address_only = cisco_iq.event_payload({"id": "a-2", "telemetryLocation": {"address": {"city": "Raleigh", "stateOrProvince": "NC", "country": "US"}}}, "cisco:ig:asset", "lab", "US", "/api/asset/v1/physicalAssets", "snap")
         self.assertEqual(address_only["location"], "Raleigh, NC, US")
 
     def test_stage_spools_records_and_reports_page_progress(self):

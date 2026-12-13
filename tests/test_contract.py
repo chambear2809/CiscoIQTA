@@ -22,16 +22,17 @@ class PackageContractTests(unittest.TestCase):
         text = inputs.read_text()
         self.assertIn("cisco_iq://", text)
         self.assertIn("interval", text)
+        self.assertEqual(text.count("sourcetype = cisco:ig:collection"), 2)
 
     def test_dashboard_xml_is_well_formed_and_has_health_view(self):
         views = list((ROOT / "default" / "data" / "ui" / "views").glob("*.xml"))
         self.assertGreaterEqual(len(views), 4)
         all_xml = "\n".join(view.read_text() for view in views)
-        for sourcetype in ("cisco_iq:asset", "cisco_iq:coverage", "cisco_iq:finding", "cisco_iq:lifecycle", "cisco_iq:collection"):
+        for sourcetype in ("cisco:ig:asset", "cisco:ig:coverage", "cisco:ig:finding", "cisco:ig:lifecycle", "cisco:ig:collection"):
             self.assertIn(sourcetype, all_xml)
         self.assertIn("no_collection_events", all_xml)
         self.assertIn("no_findings", all_xml)
-        for related in ("cisco_iq:procedure", "cisco_iq:advisory", "cisco_iq:field_notice"):
+        for related in ("cisco:ig:procedure", "cisco:ig:advisory", "cisco:ig:field_notice"):
             self.assertIn(related, all_xml)
         for category in ("authorization_error", "unavailable", "incomplete"):
             self.assertIn(f'status="{category}"', all_xml)
@@ -90,11 +91,15 @@ class PackageContractTests(unittest.TestCase):
 
     def test_factual_searches_require_exact_latest_success_snapshot(self):
         data_types = ("asset", "coverage", "finding", "lifecycle", "procedure", "advisory", "field_notice")
+        health_filter = 'sourcetype IN ("cisco:ig:collection", "cisco_iq:collection")'
         factual_queries = []
         for view in (ROOT / "default" / "data" / "ui" / "views").glob("*.xml"):
             for node in ET.parse(view).iter("query"):
                 query = node.text or ""
-                occurrences = sum(query.count(f"sourcetype=cisco_iq:{name}") for name in data_types)
+                occurrences = sum(
+                    query.count(f'sourcetype IN ("cisco:ig:{name}", "cisco_iq:{name}")')
+                    for name in data_types
+                )
                 if occurrences:
                     factual_queries.append((view.name, query, occurrences))
         self.assertTrue(factual_queries)
@@ -104,8 +109,25 @@ class PackageContractTests(unittest.TestCase):
                 # makes a zero-record snapshot replace old records and makes
                 # records without a delivered success event disappear.
                 self.assertGreaterEqual(query.count("join type=inner account region source_endpoint snapshot_id"), occurrences)
-                self.assertGreaterEqual(query.count("sourcetype=cisco_iq:collection status=success collection_complete=true"), occurrences)
+                self.assertGreaterEqual(query.count(f"{health_filter} status=success collection_complete=true"), occurrences)
                 self.assertGreaterEqual(query.count("dedup account region source_endpoint | fields account region source_endpoint snapshot_id"), occurrences)
+
+    def test_shipped_searches_include_both_sourcetype_namespaces(self):
+        views = ROOT / "default" / "data" / "ui" / "views"
+        searches = [
+            node.text or ""
+            for view in views.glob("*.xml")
+            for node in ET.parse(view).iter("query")
+        ]
+        saved = configparser.ConfigParser(interpolation=None)
+        saved.read(ROOT / "default" / "savedsearches.conf")
+        searches.extend(saved[section]["search"] for section in saved.sections())
+        for search in searches:
+            with self.subTest(search=search[:120]):
+                new = sorted(re.findall(r"cisco:ig:([a-z_]+)", search))
+                legacy = sorted(re.findall(r"cisco_iq:([a-z_]+)", search))
+                self.assertTrue(new)
+                self.assertEqual(new, legacy)
 
     def test_findings_catalog_health_panel_distinguishes_missing_feeds(self):
         findings = (ROOT / "default" / "data" / "ui" / "views" / "cisco_iq_findings.xml").read_text()

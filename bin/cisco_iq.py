@@ -58,14 +58,14 @@ DEFAULT_MAX_SPOOL_BYTES = 512 * 1024 * 1024
 MAX_SPOOL_BYTES = 2 * 1024 * 1024 * 1024
 MAX_INTERVAL_SECONDS = 30 * 24 * 60 * 60
 ENDPOINTS = {
-    "assets": ("cisco_iq:asset", "/api/asset/v1/physicalAssets"),
-    "coverages": ("cisco_iq:coverage", "/api/asset/v1/coverages"),
-    "findings": ("cisco_iq:finding", "/api/assessment/v1/findings"),
-    "hardware_lifecycle": ("cisco_iq:lifecycle", "/api/product/v1/hardwareEndOfLifeBulletins"),
-    "software_lifecycle": ("cisco_iq:lifecycle", "/api/product/v1/softwareEndOfLifeBulletins"),
-    "procedures": ("cisco_iq:procedure", "/api/system/v1/procedureDefs"),
-    "security_advisories": ("cisco_iq:advisory", "/api/product/v1/securityAdvisories"),
-    "field_notices": ("cisco_iq:field_notice", "/api/product/v1/fieldNotices"),
+    "assets": ("cisco:ig:asset", "/api/asset/v1/physicalAssets"),
+    "coverages": ("cisco:ig:coverage", "/api/asset/v1/coverages"),
+    "findings": ("cisco:ig:finding", "/api/assessment/v1/findings"),
+    "hardware_lifecycle": ("cisco:ig:lifecycle", "/api/product/v1/hardwareEndOfLifeBulletins"),
+    "software_lifecycle": ("cisco:ig:lifecycle", "/api/product/v1/softwareEndOfLifeBulletins"),
+    "procedures": ("cisco:ig:procedure", "/api/system/v1/procedureDefs"),
+    "security_advisories": ("cisco:ig:advisory", "/api/product/v1/securityAdvisories"),
+    "field_notices": ("cisco:ig:field_notice", "/api/product/v1/fieldNotices"),
 }
 
 
@@ -294,17 +294,17 @@ def event_payload(record: Dict[str, Any], sourcetype: str, account: str, region:
     telemetry_location = record.get("telemetryLocation")
     procedure_ref = record.get("procedure")
     procedure_detail = {}
-    if sourcetype == "cisco_iq:procedure" and isinstance(record.get("detail"), list) and record["detail"] and isinstance(record["detail"][0], dict):
+    if sourcetype == "cisco:ig:procedure" and isinstance(record.get("detail"), list) and record["detail"] and isinstance(record["detail"][0], dict):
         procedure_detail = record["detail"][0]
     coverage_values = record.get("coverages") or record.get("coverage")
     coverage_href = coverage_values.get("href") if isinstance(coverage_values, dict) else None
     coverage_items = coverage_values.get("items") if isinstance(coverage_values, dict) else None
     if not isinstance(coverage_items, list): coverage_items = []
     normalized = {
-        "asset_id": record.get("id") if sourcetype == "cisco_iq:asset" else ref_id,
-        "finding_id": record.get("id") if sourcetype == "cisco_iq:finding" else None,
-        "coverage_id": record.get("id") if sourcetype == "cisco_iq:coverage" else None,
-        "coverage_status": record.get("status") if sourcetype == "cisco_iq:coverage" else None,
+        "asset_id": record.get("id") if sourcetype == "cisco:ig:asset" else ref_id,
+        "finding_id": record.get("id") if sourcetype == "cisco:ig:finding" else None,
+        "coverage_id": record.get("id") if sourcetype == "cisco:ig:coverage" else None,
+        "coverage_status": record.get("status") if sourcetype == "cisco:ig:coverage" else None,
         "serial": record.get("serial"), "model": record.get("model"), "hostname": record.get("hostname"),
         "management_ip": record.get("managementIp"), "software_version": record.get("softwareVersion"),
         "status": record.get("status"), "criticality": record.get("criticality"),
@@ -315,33 +315,33 @@ def event_payload(record: Dict[str, Any], sourcetype: str, account: str, region:
         "result": record.get("result"), "severity": record.get("severity") or record.get("procedureSeverity"),
         "identified_time": record.get("identifiedAt"), "title": record.get("headline") or record.get("title") or record.get("procedureTitle"),
         "description": record.get("description") or record.get("summary") or record.get("problemDescription") or record.get("details"),
-        "summary": record.get("summary") if sourcetype == "cisco_iq:advisory" else None,
+        "summary": record.get("summary") if sourcetype == "cisco:ig:advisory" else None,
         "evidence_logs": record.get("evidenceLogs"),
         "detail": record.get("detail"), "recommendations": record.get("recommendations"),
-        "bulletin_id": record.get("id") if sourcetype == "cisco_iq:lifecycle" else None,
-        "bulletin_number": record.get("bulletinNumber") if sourcetype == "cisco_iq:lifecycle" else None,
-        "product_id": record.get("productId") if sourcetype == "cisco_iq:lifecycle" else None,
-        "software_type": record.get("softwareType") if sourcetype == "cisco_iq:lifecycle" else None,
-        "major_software_version": record.get("majorSoftwareVersion") if sourcetype == "cisco_iq:lifecycle" else None,
-        "maintenance_version": record.get("maintenanceVersion") if sourcetype == "cisco_iq:lifecycle" else None,
-        "release_train": record.get("releaseTrain") if sourcetype == "cisco_iq:lifecycle" else None,
-        "procedure_id": record.get("id") if sourcetype == "cisco_iq:procedure" else _entity_id(procedure_ref) if sourcetype == "cisco_iq:finding" else None,
-        "procedure_entity_ref": procedure_ref if sourcetype == "cisco_iq:finding" else None,
-        "logical_procedure_id": record.get("procedureId") if sourcetype == "cisco_iq:procedure" else None,
-        "procedure_title": record.get("title") if sourcetype == "cisco_iq:procedure" else None,
-        "procedure_severity": record.get("severity") if sourcetype == "cisco_iq:procedure" else None,
-        "security_advisory_id": _entity_id(procedure_detail.get("securityAdvisory")) if sourcetype == "cisco_iq:procedure" else None,
-        "field_notice_ref_id": _entity_id(procedure_detail.get("fieldNotice")) if sourcetype == "cisco_iq:procedure" else None,
-        "advisory_entity_id": record.get("id") if sourcetype == "cisco_iq:advisory" else None,
-        "advisory_number": record.get("advisoryId") if sourcetype == "cisco_iq:advisory" else None,
-        "advisory_status": record.get("status") if sourcetype == "cisco_iq:advisory" else None,
-        "first_published_at": record.get("firstPublishedAt") if sourcetype in ("cisco_iq:advisory", "cisco_iq:field_notice") else None,
-        "last_revised_at": record.get("lastRevisedAt") if sourcetype in ("cisco_iq:advisory", "cisco_iq:field_notice") else None,
-        "bulletin_url": record.get("bulletinUrl") if sourcetype in ("cisco_iq:advisory", "cisco_iq:field_notice") else None,
-        "field_notice_entity_id": record.get("id") if sourcetype == "cisco_iq:field_notice" else None,
-        "field_notice_number": record.get("fieldNoticeId") if sourcetype == "cisco_iq:field_notice" else None,
-        "field_notice_impact_rating": record.get("impactRating") if sourcetype == "cisco_iq:field_notice" else None,
-        "field_notice_domain": record.get("domain") if sourcetype == "cisco_iq:field_notice" else None,
+        "bulletin_id": record.get("id") if sourcetype == "cisco:ig:lifecycle" else None,
+        "bulletin_number": record.get("bulletinNumber") if sourcetype == "cisco:ig:lifecycle" else None,
+        "product_id": record.get("productId") if sourcetype == "cisco:ig:lifecycle" else None,
+        "software_type": record.get("softwareType") if sourcetype == "cisco:ig:lifecycle" else None,
+        "major_software_version": record.get("majorSoftwareVersion") if sourcetype == "cisco:ig:lifecycle" else None,
+        "maintenance_version": record.get("maintenanceVersion") if sourcetype == "cisco:ig:lifecycle" else None,
+        "release_train": record.get("releaseTrain") if sourcetype == "cisco:ig:lifecycle" else None,
+        "procedure_id": record.get("id") if sourcetype == "cisco:ig:procedure" else _entity_id(procedure_ref) if sourcetype == "cisco:ig:finding" else None,
+        "procedure_entity_ref": procedure_ref if sourcetype == "cisco:ig:finding" else None,
+        "logical_procedure_id": record.get("procedureId") if sourcetype == "cisco:ig:procedure" else None,
+        "procedure_title": record.get("title") if sourcetype == "cisco:ig:procedure" else None,
+        "procedure_severity": record.get("severity") if sourcetype == "cisco:ig:procedure" else None,
+        "security_advisory_id": _entity_id(procedure_detail.get("securityAdvisory")) if sourcetype == "cisco:ig:procedure" else None,
+        "field_notice_ref_id": _entity_id(procedure_detail.get("fieldNotice")) if sourcetype == "cisco:ig:procedure" else None,
+        "advisory_entity_id": record.get("id") if sourcetype == "cisco:ig:advisory" else None,
+        "advisory_number": record.get("advisoryId") if sourcetype == "cisco:ig:advisory" else None,
+        "advisory_status": record.get("status") if sourcetype == "cisco:ig:advisory" else None,
+        "first_published_at": record.get("firstPublishedAt") if sourcetype in ("cisco:ig:advisory", "cisco:ig:field_notice") else None,
+        "last_revised_at": record.get("lastRevisedAt") if sourcetype in ("cisco:ig:advisory", "cisco:ig:field_notice") else None,
+        "bulletin_url": record.get("bulletinUrl") if sourcetype in ("cisco:ig:advisory", "cisco:ig:field_notice") else None,
+        "field_notice_entity_id": record.get("id") if sourcetype == "cisco:ig:field_notice" else None,
+        "field_notice_number": record.get("fieldNoticeId") if sourcetype == "cisco:ig:field_notice" else None,
+        "field_notice_impact_rating": record.get("impactRating") if sourcetype == "cisco:ig:field_notice" else None,
+        "field_notice_domain": record.get("domain") if sourcetype == "cisco:ig:field_notice" else None,
     }
     criticality = record.get("criticality")
     if isinstance(criticality, dict):
@@ -350,7 +350,7 @@ def event_payload(record: Dict[str, Any], sourcetype: str, account: str, region:
     if coverage_items:
         normalized["coverage_refs"] = [_entity_id(x) for x in coverage_items if _entity_id(x)]
     normalized = {k: v for k, v in normalized.items() if v is not None}
-    if sourcetype == "cisco_iq:lifecycle" and isinstance(record.get("milestones"), dict):
+    if sourcetype == "cisco:ig:lifecycle" and isinstance(record.get("milestones"), dict):
         today = datetime.now(timezone.utc).date()
         upcoming = []
         for key, value in record["milestones"].items():
@@ -409,13 +409,13 @@ def run(config: Dict[str, str], session_key: str) -> None:
     selected = [x.strip() for x in config.get("endpoints", "assets,coverages,findings,hardware_lifecycle,software_lifecycle").split(",") if x.strip()]
     checkpoints: List[Tuple[pathlib.Path, Dict[str, Any]]] = []
     if not selected or any(name not in ENDPOINTS for name in selected):
-        emit([("cisco_iq:collection", collection_event(account, region, "configuration", snapshot_id_for(account, region, "configuration", run_id), "error", False, error="invalid_endpoint_configuration", interval_seconds=interval_seconds), "cisco_iq://" + account)])
+        emit([("cisco:ig:collection", collection_event(account, region, "configuration", snapshot_id_for(account, region, "configuration", run_id), "error", False, error="invalid_endpoint_configuration", interval_seconds=interval_seconds), "cisco_iq://" + account)])
         return
     try:
         validate_config({**config, "account": account, "region": region, "endpoints": ",".join(selected)})
         interval_seconds = int(config.get("interval", config.get("interval_seconds", 3600)))
     except (TypeError, ValueError) as exc:
-        emit([("cisco_iq:collection", collection_event(account, region, "configuration", snapshot_id_for(account, region, "configuration", run_id), "error", False, error="invalid_input_configuration", interval_seconds=max(60, interval_seconds)), "cisco_iq://" + account)])
+        emit([("cisco:ig:collection", collection_event(account, region, "configuration", snapshot_id_for(account, region, "configuration", run_id), "error", False, error="invalid_input_configuration", interval_seconds=max(60, interval_seconds)), "cisco_iq://" + account)])
         return
 
     def endpoint_events() -> Iterable[Tuple[str, Dict[str, Any], str]]:
@@ -432,7 +432,7 @@ def run(config: Dict[str, str], session_key: str) -> None:
             for name in selected:
                 path = ENDPOINTS[name][1]
                 sid = snapshot_id_for(account, region, path, run_id)
-                yield ("cisco_iq:collection", collection_event(account, region, path, sid, category, False, error=reason, interval_seconds=interval_seconds, http_status=http_status), "cisco_iq://" + account)
+                yield ("cisco:ig:collection", collection_event(account, region, path, sid, category, False, error=reason, interval_seconds=interval_seconds, http_status=http_status), "cisco_iq://" + account)
             return
 
         checkpoint_dir = os.path.expanduser(os.path.expandvars(config.get("checkpoint_dir", "")))
@@ -451,7 +451,7 @@ def run(config: Dict[str, str], session_key: str) -> None:
                     event_spool.seek(0)
                     for line in event_spool:
                         yield sourcetype, json.loads(line), "cisco_iq://" + account
-                yield ("cisco_iq:collection", collection_event(account, region, path, snapshot_id, "success", True, pages, records, interval_seconds=interval_seconds), "cisco_iq://" + account)
+                yield ("cisco:ig:collection", collection_event(account, region, path, snapshot_id, "success", True, pages, records, interval_seconds=interval_seconds), "cisco_iq://" + account)
                 if checkpoint_dir:
                     checkpoint = pathlib.Path(checkpoint_dir) / (hashlib.sha256((account + region + path).encode()).hexdigest()[:24] + ".json")
                     checkpoints.append((checkpoint, {"snapshot_id": snapshot_id, "completed_at": collected_at, "pages": pages, "records": records}))
@@ -461,7 +461,7 @@ def run(config: Dict[str, str], session_key: str) -> None:
                     pages, records = exc.pages, exc.records
                 LOG.error("Cisco IQ collection failed for %s: %s", path, type(cause).__name__)
                 category, reason, http_status = failure(exc)
-                yield ("cisco_iq:collection", collection_event(account, region, path, snapshot_id, category, False, pages, records, reason, interval_seconds, http_status), "cisco_iq://" + account)
+                yield ("cisco:ig:collection", collection_event(account, region, path, snapshot_id, category, False, pages, records, reason, interval_seconds, http_status), "cisco_iq://" + account)
 
     emit(endpoint_events())
     # Only persist after the complete event stream was emitted. Replay is

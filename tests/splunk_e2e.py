@@ -199,7 +199,7 @@ def wait_for_events(password, account):
     events = []
     while time.monotonic() < deadline:
         events = indexed_events(password, account)
-        failures = [row for kind, row in events if kind == "cisco_iq:collection" and row["status"] != "success"]
+        failures = [row for kind, row in events if kind == "cisco:ig:collection" and row["status"] != "success"]
         if failures:
             details = [(row["source_endpoint"], row["status"], row.get("error")) for row in failures]
             raise RuntimeError(f"Collector reported unsuccessful feed runs: {details}")
@@ -210,8 +210,8 @@ def wait_for_events(password, account):
         raise RuntimeError(f"Expected {expected} indexed events, received {len(events)}")
     if {row["account"] for _, row in events} != {account} or {row["region"] for _, row in events} != {"US"}:
         raise RuntimeError("Indexed event account or region did not match the test run")
-    health_rows = [row for kind, row in events if kind == "cisco_iq:collection"]
-    records = [(kind, row) for kind, row in events if kind != "cisco_iq:collection"]
+    health_rows = [row for kind, row in events if kind == "cisco:ig:collection"]
+    records = [(kind, row) for kind, row in events if kind != "cisco:ig:collection"]
     if Counter(row["source_endpoint"] for row in health_rows) != Counter(counts.keys()):
         raise RuntimeError("Expected one successful health event for each fixture endpoint")
     if Counter(row["source_endpoint"] for _, row in records) != Counter(counts):
@@ -223,10 +223,10 @@ def wait_for_events(password, account):
             raise RuntimeError(f"Wrong record count, page count, or completeness for {path}")
         matching = [(kind, row) for kind, row in records if row["source_endpoint"] == path]
         for kind, row in matching:
-            if (kind != f"cisco_iq:{FEED_TYPES[path]}" or row["snapshot_id"] != health["snapshot_id"]
+            if (kind != f"cisco:ig:{FEED_TYPES[path]}" or row["snapshot_id"] != health["snapshot_id"]
                     or row["collection_complete"] is not True):
                 raise RuntimeError(f"Incorrect sourcetype, snapshot, or completeness for {path}")
-    if {row["asset_id"] for kind, row in records if kind == "cisco_iq:asset"} != {asset["id"] for asset in fixture.ASSETS}:
+    if {row["asset_id"] for kind, row in records if kind == "cisco:ig:asset"} != {asset["id"] for asset in fixture.ASSETS}:
         raise RuntimeError("The two distinct paginated asset records were not indexed")
     print(f"PASS {len(records)} records and {len(health_rows)} successful collection events across {len(counts)} feeds", flush=True)
 

@@ -231,7 +231,7 @@ require(["splunkjs/mvc", "splunk.util", "splunkjs/mvc/simplexml/ready!"], functi
         }
         try {
           await request(editing ? inputUrl(name) : inputPath, "POST",
-            editing ? changes : { ...changes, name, sourcetype: "cisco_iq:collection" });
+            editing ? changes : { ...changes, name, sourcetype: "cisco:ig:collection" });
         } catch (error) {
           // A lost save response can arrive after Splunk updated the stanza.
           if (suppliedToken) {

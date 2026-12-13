@@ -41,13 +41,15 @@ In Splunk Web, open **Settings > Data Inputs > Cisco IQ** and add an input. The 
 
 Events are JSON and use these sourcetypes:
 
-- `cisco_iq:asset` — one physical asset record.
-- `cisco_iq:coverage` — one documented coverage record.
-- `cisco_iq:finding` — one assessment finding and its asset reference.
-- `cisco_iq:lifecycle` — one hardware or software end-of-life bulletin.
-- `cisco_iq:procedure` — one published assessment procedure with its advisory or field-notice reference when present.
-- `cisco_iq:advisory` and `cisco_iq:field_notice` — published bulletin catalog records for finding drilldowns.
-- `cisco_iq:collection` — one collection-health record per endpoint/run.
+- `cisco:ig:asset` — one physical asset record.
+- `cisco:ig:coverage` — one documented coverage record.
+- `cisco:ig:finding` — one assessment finding and its asset reference.
+- `cisco:ig:lifecycle` — one hardware or software end-of-life bulletin.
+- `cisco:ig:procedure` — one published assessment procedure with its advisory or field-notice reference when present.
+- `cisco:ig:advisory` and `cisco:ig:field_notice` — published bulletin catalog records for finding drilldowns.
+- `cisco:ig:collection` — one collection-health record per endpoint/run.
+
+Since v1.2.0, new events use `cisco:ig:*`. Events indexed by earlier versions retain `cisco_iq:*`. The bundled dashboards and saved searches query both namespaces. Update custom searches to include both if you need historical data.
 
 Record events include `account`, `region`, `collected_at`, `snapshot_id`, `source_endpoint`, and `collection_complete`. The original API record is retained under `cisco_iq`; useful scalar fields are flattened when present. Coverage events retain the API's coverage status and relationships without inventing lifecycle fields. A record is never treated as an ADM observed-topology identity. A hostname or IP alone is not used to merge assets.
 
