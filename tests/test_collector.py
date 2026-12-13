@@ -64,6 +64,18 @@ class CollectorTests(unittest.TestCase):
         self.assertIsInstance(https_handler, urllib.request.HTTPSHandler)
         self.assertFalse(https_handler._context.check_hostname)
 
+    def test_splunk_credential_storage_rejects_non_https_or_non_origin_urls(self):
+        for url in (
+            "http://127.0.0.1:8089", "https://user@127.0.0.1:8089",
+            "https://127.0.0.1:8089/?query=value", "https://127.0.0.1:8089/#fragment",
+            "https://127.0.0.1:invalid", "https://",
+        ):
+            with self.subTest(url=url), patch("urllib.request.build_opener") as builder:
+                provider = cisco_iq.SplunkCredentialProvider("synthetic-session", "e2e", url)
+                with self.assertRaisesRegex(RuntimeError, "must be an HTTPS origin"):
+                    provider.get()
+                builder.assert_not_called()
+
     def test_modular_input_run_mode_accepts_standard_no_argument_invocation(self):
         payload = """<input><server_uri>https://127.0.0.1:8089</server_uri><session_key>synthetic-session</session_key><checkpoint_dir>/tmp/checkpoints</checkpoint_dir><configuration><stanza name="cisco_iq://lab"><param name="account">lab</param><param name="region">US</param></stanza></configuration></input>"""
         with patch("sys.stdin", io.StringIO(payload)), patch("sys.argv", ["cisco_iq.py"]), patch.object(cisco_iq, "run") as run:

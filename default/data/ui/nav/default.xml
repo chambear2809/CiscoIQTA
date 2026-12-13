@@ -3,4 +3,5 @@
   <view name="cisco_iq_lifecycle" label="Lifecycle and Coverage" />
   <view name="cisco_iq_findings" label="Assessment Findings" />
   <view name="cisco_iq_collection_health" label="Collection Health" />
+  <view name="cisco_iq_setup" label="Configure Cisco IQ" />
 </nav>

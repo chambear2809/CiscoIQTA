@@ -118,6 +118,18 @@ class SplunkCredentialProvider:
         self.ca_file = os.path.expandvars(os.path.expanduser(ca_file)) if ca_file else (default_ca if os.path.isfile(default_ca) else None)
 
     def get(self) -> str:
+        try:
+            origin = urllib.parse.urlsplit(self.host)
+            valid_origin = (
+                origin.scheme == "https" and origin.hostname and origin.username is None
+                and origin.password is None and origin.path in ("", "/")
+                and not origin.query and not origin.fragment
+                and (origin.port is None or origin.port > 0)
+            )
+        except ValueError:
+            valid_origin = False
+        if not valid_origin:
+            raise RuntimeError("Splunk credential storage URL must be an HTTPS origin")
         name = self.credential_name.strip(":")
         path = "/servicesNS/nobody/CiscoIQTA/storage/passwords/" + urllib.parse.quote(":" + name + ":", safe="")
         req = urllib.request.Request(self.host + path, headers={"Authorization": "Splunk " + self.session_key, "Accept": "application/xml"})
@@ -129,8 +141,7 @@ class SplunkCredentialProvider:
             # Splunk's built-in certificate is not issued to 127.0.0.1. Keep
             # certificate-chain verification enabled while skipping only the
             # local hostname check. Remote/custom server URIs keep full checks.
-            hostname = urllib.parse.urlparse(self.host).hostname
-            if hostname in ("127.0.0.1", "::1", "localhost"):
+            if origin.hostname in ("127.0.0.1", "::1", "localhost"):
                 context.check_hostname = False
             opener = urllib.request.build_opener(_RejectRedirect(), urllib.request.HTTPSHandler(context=context))
             with opener.open(req, timeout=10) as response:

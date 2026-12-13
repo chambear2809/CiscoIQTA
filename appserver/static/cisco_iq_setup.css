@@ -1,0 +1,79 @@
+#cisco-iq-setup {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+#cisco-iq-setup .ciq-field {
+  min-width: 0;
+  margin-bottom: 1rem;
+}
+
+#cisco-iq-setup .ciq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0 1rem;
+}
+
+#cisco-iq-setup label,
+#cisco-iq-setup summary {
+  font-weight: 600;
+}
+
+#cisco-iq-setup .ciq-field input,
+#cisco-iq-setup .ciq-field select {
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-height: 2rem;
+  margin: 0.25rem 0;
+}
+
+#cisco-iq-setup :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+#cisco-iq-setup .ciq-help {
+  margin: 0.15rem 0 0;
+  opacity: 0.85;
+}
+
+#cisco-iq-setup .ciq-advanced {
+  border-block: 1px solid rgb(127 127 127 / 35%);
+  margin: 1.25rem 0;
+  padding: 0.75rem 0;
+}
+
+#cisco-iq-setup summary {
+  cursor: pointer;
+}
+
+#cisco-iq-setup .ciq-advanced .ciq-grid {
+  margin-top: 0.75rem;
+}
+
+#cisco-iq-setup .ciq-toggle,
+#cisco-iq-setup .ciq-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+#cisco-iq-setup .ciq-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+#cisco-iq-setup .ciq-status {
+  margin: 0.75rem 0 0;
+}
+
+#cisco-iq-setup .ciq-status[data-kind="error"] {
+  color: #8a1c13;
+}
+
+#cisco-iq-setup [hidden] {
+  display: none;
+}

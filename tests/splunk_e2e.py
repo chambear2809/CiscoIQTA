@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import fcntl
 import http.client
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -15,7 +16,7 @@ from urllib.parse import quote, urlencode
 import mock_cisco_iq as fixture
 from package_check import APP_ID, ROOT, package_path
 from splunk_smoke import (
-    HOST, SplunkRESTError, Target, clean, splunk_request, start_container, verify_input,
+    HOST, UI_CHECK, SplunkRESTError, Target, clean, splunk_request, start_container, verify_input,
     verify_installed_archive, verify_web, wait_until_ready,
 )
 
@@ -32,10 +33,6 @@ CREDENTIALS = f"{APP_NS}/storage/passwords"
 SEARCH_JOBS = f"/servicesNS/admin/{APP_ID}/search/jobs"
 TRUST_FILE = "/opt/splunk/openssl/cert.pem"
 
-FEED_KEYS = (
-    "assets", "coverages", "findings", "hardware_lifecycle", "software_lifecycle",
-    "procedures", "security_advisories", "field_notices",
-)
 FEED_TYPES = {
     fixture.ASSET_PATH: "asset",
     "/api/asset/v1/coverages": "coverage",
@@ -148,24 +145,42 @@ def remove_if_present(password, path):
             raise
 
 
+def use_setup_screen(password, account, token, *args):
+    subprocess.run(
+        ["node", str(UI_CHECK / "setup.mjs"), *args],
+        env={
+            **os.environ,
+            "SPLUNK_SMOKE_WEB_URL": f"http://{HOST}:{E2E.web_port}",
+            "SPLUNK_SMOKE_PASSWORD": password,
+            "SPLUNK_E2E_ACCOUNT": account,
+            "SPLUNK_E2E_INDEX": INDEX,
+            "SPLUNK_E2E_TOKEN": token,
+        },
+        check=True,
+    )
+
+
 @contextmanager
 def configured_input(password, account, token):
-    credential = f"{CREDENTIALS}/{quote(f':{account}:', safe='')}"
-    stanza = f"{STANZAS}/{account}"
-    request(password, CREDENTIALS, "POST", {"name": account, "password": token})
+    def matching():
+        return [
+            entry for entry in request(password, f"{STANZAS}?count=0")["entry"]
+            if entry["content"].get("account") == account
+            and entry["name"].startswith("cisco_iq_setup_")
+        ]
+
     try:
-        request(password, STANZAS, "POST", {
-            "name": account, "account": account, "region": "US", "credential_name": account,
-            "index": INDEX, "interval": "3600", "sourcetype": "cisco_iq:collection",
-            "endpoints": ",".join(FEED_KEYS), "page_size": "1", "max_pages": "10",
-            "retries": "0", "timeout": "5",
-        })
-        try:
-            yield stanza
-        finally:
-            remove_if_present(password, stanza)
+        use_setup_screen(password, account, token)
+        entries = matching()
+        if len(entries) != 1 or entries[0]["content"].get("index") != INDEX:
+            raise RuntimeError("The setup screen did not create one input in the expected index")
+        yield f"{STANZAS}/{quote(entries[0]['name'], safe='')}"
     finally:
-        remove_if_present(password, credential)
+        for entry in matching():
+            remove_if_present(password, f"{STANZAS}/{quote(entry['name'], safe='')}")
+            name = entry["content"].get("credential_name", "")
+            if name.startswith("cisco_iq_setup_"):
+                remove_if_present(password, f"{CREDENTIALS}/{quote(f':{name}:', safe='')}")
 
 
 def indexed_events(password, account):
@@ -238,6 +253,25 @@ def main():
             with mock_api(account, token), configured_input(password, account, token) as stanza:
                 wait_for_events(password, account)
                 request(password, f"{stanza}/disable", "POST", {})
+                before = request(password, stanza)["entry"][0]["content"]
+                use_setup_screen(password, account, token, "--edit")
+                after = request(password, stanza)["entry"][0]["content"]
+                if (str(after["interval"]) != "7200"
+                        or after["credential_name"] != before["credential_name"]
+                        or after["disabled"] not in (True, 1, "1", "true")):
+                    raise RuntimeError("The setup screen did not preserve the saved token and disabled state during edit")
+                use_setup_screen(password, account, secrets.token_urlsafe(32), "--rotate")
+                rotated = request(password, stanza)["entry"][0]["content"]
+                if rotated["credential_name"] == after["credential_name"]:
+                    raise RuntimeError("The setup screen did not rotate the stored credential")
+                previous = f"{CREDENTIALS}/{quote(':' + after['credential_name'] + ':', safe='')}"
+                try:
+                    request(password, previous)
+                except SplunkRESTError as exc:
+                    if exc.status != 404:
+                        raise
+                else:
+                    raise RuntimeError("The setup screen left the previous credential behind")
             verify_web(password, E2E, {
                 "SPLUNK_E2E_INDEX": INDEX,
                 "SPLUNK_E2E_ACCOUNT": account,

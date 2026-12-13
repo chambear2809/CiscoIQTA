@@ -1,0 +1,9 @@
+<dashboard version="1.1" theme="light" script="cisco_iq_setup.js" stylesheet="cisco_iq_setup.css" hideEdit="true" hideExport="true">
+  <label>Configure Cisco IQ</label>
+  <description>Connect a Cisco IQ account and choose where Splunk indexes its data.</description>
+  <row>
+    <panel>
+      <html><div id="cisco-iq-setup">Loading Cisco IQ configuration…</div></html>
+    </panel>
+  </row>
+</dashboard>

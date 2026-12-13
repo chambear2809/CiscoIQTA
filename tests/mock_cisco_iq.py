@@ -107,7 +107,6 @@ PROCEDURES = [
             {
                 "_type": "system.securityAdvisoryProcedureDetails",
                 "securityAdvisory": "/api/product/v1/securityAdvisories/advisory-001",
-                "fieldNotice": "/api/product/v1/fieldNotices/field-notice-001",
             }
         ],
     }
@@ -218,12 +217,12 @@ def main() -> None:
     args = parser.parse_args()
     if not EXPECTED_TOKEN:
         parser.error("CISCO_IQ_MOCK_TOKEN is required")
-    if args.pid_file:
-        args.pid_file.write_text(str(os.getpid()), encoding="ascii")
     server = ThreadingHTTPServer((args.host, args.port), MockCiscoIQHandler)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certfile=args.certfile, keyfile=args.keyfile)
     server.socket = context.wrap_socket(server.socket, server_side=True)
+    if args.pid_file:
+        args.pid_file.write_text(str(os.getpid()), encoding="ascii")
     print(json.dumps({"status": "ready", "host": args.host, "port": args.port, "expected_counts": expected_counts()}), flush=True)
     try:
         server.serve_forever()

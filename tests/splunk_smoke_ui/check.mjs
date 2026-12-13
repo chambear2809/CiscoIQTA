@@ -31,6 +31,9 @@ const dashboards = [
     "Last successful collection",
   ]],
 ];
+const unresolvedWithoutDrilldown = new Set([
+  "Selected finding details", "Related asset", "Related security advisory", "Related field notice",
+]);
 
 async function navigate(page, path, formValues = {}) {
   const url = new URL(path, baseUrl);
@@ -62,6 +65,21 @@ async function checkDashboard(page, route, title, panels, formValues = {}) {
       dashboardPanels.getByText(panel, { exact: true }).first().waitFor({ state: "visible" })
     ));
     assert.equal(await dashboardPanels.count(), panels.length, `${title} panel count`);
+    const pending = [];
+    const deadline = Date.now() + 60000;
+    while (Date.now() < deadline) {
+      pending.length = 0;
+      const panelText = await dashboardPanels.allInnerTexts();
+      panelText.forEach((text, index) => {
+        if (unresolvedWithoutDrilldown.has(panels[index])) return;
+        if (/Waiting for data|Search is waiting for input|\d+(?:\.\d+)?% of the time range scanned/i.test(text)) {
+          pending.push(panels[index]);
+        }
+      });
+      if (!pending.length) break;
+      await page.waitForTimeout(250);
+    }
+    assert.deepEqual(pending, [], `${title} still shows search progress or is waiting for input`);
     if (e2eAccount) {
       const expected = Object.entries(e2eExpected[route] || {});
       assert(expected.length > 0, `Missing expected fixture panels for ${route}`);
@@ -72,12 +90,12 @@ async function checkDashboard(page, route, title, panels, formValues = {}) {
           await panel.getByText(marker, { exact: true }).first().waitFor({ state: "visible" });
         }
       }
-      console.log(`PASS ${title} rendered fixture data`);
+      console.log(`PASS ${title} displayed fixture data in ${expected.map(([panel]) => panel).join(", ")}`);
     }
     const text = await dashboardPanels.allInnerTexts();
     assert.doesNotMatch(text.join("\n"), /Error in '[^']+' command|Search failed|Error fetching search results/i);
     assert.deepEqual(errors, [], `${title} reported browser errors`);
-    console.log(`PASS ${title} (${panels.length} panels)`);
+    console.log(`PASS ${title} layout (${panels.length} visible panel headings)`);
   } finally {
     page.off("pageerror", onPageError);
     page.off("response", onResponse);
