@@ -91,13 +91,13 @@ class PackageContractTests(unittest.TestCase):
 
     def test_factual_searches_require_exact_latest_success_snapshot(self):
         data_types = ("asset", "coverage", "finding", "lifecycle", "procedure", "advisory", "field_notice")
-        health_filter = 'sourcetype IN ("cisco:ig:collection", "cisco_iq:collection")'
+        health_filter = 'sourcetype="cisco:ig:collection"'
         factual_queries = []
         for view in (ROOT / "default" / "data" / "ui" / "views").glob("*.xml"):
             for node in ET.parse(view).iter("query"):
                 query = node.text or ""
                 occurrences = sum(
-                    query.count(f'sourcetype IN ("cisco:ig:{name}", "cisco_iq:{name}")')
+                    query.count(f'sourcetype="cisco:ig:{name}"')
                     for name in data_types
                 )
                 if occurrences:
@@ -112,7 +112,7 @@ class PackageContractTests(unittest.TestCase):
                 self.assertGreaterEqual(query.count(f"{health_filter} status=success collection_complete=true"), occurrences)
                 self.assertGreaterEqual(query.count("dedup account region source_endpoint | fields account region source_endpoint snapshot_id"), occurrences)
 
-    def test_shipped_searches_include_both_sourcetype_namespaces(self):
+    def test_shipped_searches_use_only_new_sourcetypes(self):
         views = ROOT / "default" / "data" / "ui" / "views"
         searches = [
             node.text or ""
@@ -124,10 +124,17 @@ class PackageContractTests(unittest.TestCase):
         searches.extend(saved[section]["search"] for section in saved.sections())
         for search in searches:
             with self.subTest(search=search[:120]):
-                new = sorted(re.findall(r"cisco:ig:([a-z_]+)", search))
-                legacy = sorted(re.findall(r"cisco_iq:([a-z_]+)", search))
-                self.assertTrue(new)
-                self.assertEqual(new, legacy)
+                self.assertRegex(search, r'sourcetype="cisco:ig:[a-z_]+"')
+                self.assertNotIn("cisco_iq:", search)
+
+        props = configparser.ConfigParser(interpolation=None)
+        props.read(ROOT / "default" / "props.conf")
+        self.assertEqual(
+            set(props.sections()),
+            {f"cisco:ig:{name}" for name in (
+                "asset", "coverage", "finding", "lifecycle", "collection", "procedure", "advisory", "field_notice",
+            )},
+        )
 
     def test_findings_catalog_health_panel_distinguishes_missing_feeds(self):
         findings = (ROOT / "default" / "data" / "ui" / "views" / "cisco_iq_findings.xml").read_text()

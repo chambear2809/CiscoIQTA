@@ -49,7 +49,7 @@ Events are JSON and use these sourcetypes:
 - `cisco:ig:advisory` and `cisco:ig:field_notice` — published bulletin catalog records for finding drilldowns.
 - `cisco:ig:collection` — one collection-health record per endpoint/run.
 
-Since v1.2.0, new events use `cisco:ig:*`. Events indexed by earlier versions retain `cisco_iq:*`. The bundled dashboards and saved searches query both namespaces. Update custom searches to include both if you need historical data.
+Since v1.2.0, new events use `cisco:ig:*`. Starting with v1.2.1, the bundled dashboards and saved searches use only this namespace. Older events retain `cisco_iq:*` and are available in Splunk Search while their index retains them.
 
 Record events include `account`, `region`, `collected_at`, `snapshot_id`, `source_endpoint`, and `collection_complete`. The original API record is retained under `cisco_iq`; useful scalar fields are flattened when present. Coverage events retain the API's coverage status and relationships without inventing lifecycle fields. A record is never treated as an ADM observed-topology identity. A hostname or IP alone is not used to merge assets.
 
