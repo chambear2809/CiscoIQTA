@@ -1,6 +1,6 @@
 <form version="1.1" theme="light">
   <label>Cisco IQ Inventory Overview</label>
-  <description>Assets from complete Cisco IQ snapshots. Use Collection Health to distinguish no data from incomplete or failed collection.</description>
+  <description>Assets from complete Cisco IQ snapshots. If this view is empty, connect an account under Configure Cisco IQ, set Index to the same index (default main), and use Collection Health to distinguish no data from a failed run.</description>
   <fieldset submitButton="true" autoRun="true">
     <input type="text" token="index"><label>Index</label><default>main</default></input><input type="text" token="account"><label>Account</label><default>*</default></input>
     <input type="dropdown" token="region"><label>Region</label><choice value="*">All</choice><choice value="US">US</choice><choice value="EMEA">EMEA</choice><choice value="APJC">APJC</choice><default>*</default></input>

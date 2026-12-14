@@ -71,8 +71,8 @@ require(["splunkjs/mvc", "splunk.util", "splunkjs/mvc/simplexml/ready!"], functi
     const advanced = element("details", { id: "ciq-advanced", class: "ciq-advanced" },
       element("summary", {}, "Advanced settings"),
       element("div", { class: "ciq-grid" },
-        field("Destination index", index, "Choose an existing Splunk index."),
-        field("Collect every (hours)", interval)),
+        field("Destination index", index, "Choose an existing Splunk index. Dashboards default to main."),
+        field("Collect every (hours)", interval, "From 1 to 720 hours (30 days).")),
       element("div", { class: "ciq-toggle" }, collectCatalogs,
         element("div", {},
           element("label", { for: collectCatalogs.id }, "Collect reference catalogs"),
@@ -252,12 +252,19 @@ require(["splunkjs/mvc", "splunk.util", "splunkjs/mvc/simplexml/ready!"], functi
         putConnection(name, { ...old, ...changes });
         connection.value = name;
         selectConnection(name);
-        const message = isDisabled(old?.disabled) ? "Changes saved. This input is disabled."
+        let message = isDisabled(old?.disabled) ? "Changes saved. This input is disabled."
           : editing ? "Changes saved." : "Connection saved. Splunk will start collection automatically.";
+        if (payload.index !== "main") {
+          message += " Set Index to '" + payload.index + "' on the dashboards.";
+        }
         say(message, "success");
         if (suppliedToken && previous?.startsWith(prefix)) {
           await removeOwnedCredential(previous).catch(() => {
-            say("Connection saved. Splunk could not remove the previous credential.", "success");
+            let cleanup = "Connection saved. Splunk could not remove the previous credential.";
+            if (payload.index !== "main") {
+              cleanup += " Set Index to '" + payload.index + "' on the dashboards.";
+            }
+            say(cleanup, "success");
           });
         }
       } catch {
@@ -267,7 +274,7 @@ require(["splunkjs/mvc", "splunk.util", "splunkjs/mvc/simplexml/ready!"], functi
       }
     });
 
-    if (location.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+    if (location.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname)) {
       setBusy(true);
       say("Open Splunk Web over HTTPS to configure Cisco IQ.", "error");
       return;

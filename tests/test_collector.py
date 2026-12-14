@@ -211,6 +211,7 @@ class CollectorTests(unittest.TestCase):
         }}
         event = cisco_iq.event_payload(record, "cisco:ig:lifecycle", "lab", "US", "/api/product/v1/hardwareEndOfLifeBulletins", "snap")
         self.assertEqual(event["next_milestone_name"], "lastDateOfSupport")
+        self.assertEqual(event["next_milestone_date"], (today + timedelta(days=10)).isoformat())
         self.assertEqual(event["bulletin_number"], "HW-001")
         self.assertEqual(event["product_id"], "PID-001")
 
@@ -246,6 +247,14 @@ class CollectorTests(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as output:
             cisco_iq.run(config, "session")
         self.assertIn("invalid_endpoint_configuration", output.getvalue())
+
+    def test_invalid_interval_is_reported_in_health_event(self):
+        config = {"account": "lab", "region": "US", "endpoints": "assets", "interval": "10"}
+        with patch("sys.stdout", new_callable=io.StringIO) as output:
+            cisco_iq.run(config, "session")
+        payload = output.getvalue()
+        self.assertIn("invalid_input_configuration", payload)
+        self.assertIn("interval must be between", payload)
 
     def test_health_failure_categories_are_explicit(self):
         for code in (401, 403):
