@@ -360,8 +360,8 @@ def event_payload(record: Dict[str, Any], sourcetype: str, account: str, region:
                     if date >= today: upcoming.append((date, key, value))
                 except ValueError: pass
         if upcoming:
-            _, key, value = min(upcoming)
-            normalized["next_milestone_date"], normalized["next_milestone_name"] = value, key
+            date, key, _value = min(upcoming)
+            normalized["next_milestone_date"], normalized["next_milestone_name"] = date.isoformat(), key
     return {"account": account, "region": region, "collected_at": collected_at or utc_now(), "snapshot_id": snapshot_id, "source_endpoint": endpoint, "collection_complete": True, **normalized, "cisco_iq": record}
 
 
@@ -415,7 +415,11 @@ def run(config: Dict[str, str], session_key: str) -> None:
         validate_config({**config, "account": account, "region": region, "endpoints": ",".join(selected)})
         interval_seconds = int(config.get("interval", config.get("interval_seconds", 3600)))
     except (TypeError, ValueError) as exc:
-        emit([("cisco:ig:collection", collection_event(account, region, "configuration", snapshot_id_for(account, region, "configuration", run_id), "error", False, error="invalid_input_configuration", interval_seconds=max(60, interval_seconds)), "cisco_iq://" + account)])
+        reason = "invalid_input_configuration"
+        detail = str(exc).strip()
+        if detail:
+            reason = reason + ": " + detail
+        emit([("cisco:ig:collection", collection_event(account, region, "configuration", snapshot_id_for(account, region, "configuration", run_id), "error", False, error=reason, interval_seconds=max(60, interval_seconds)), "cisco_iq://" + account)])
         return
 
     def endpoint_events() -> Iterable[Tuple[str, Dict[str, Any], str]]:

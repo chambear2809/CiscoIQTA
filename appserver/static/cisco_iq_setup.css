@@ -74,6 +74,10 @@
   color: #8a1c13;
 }
 
+#cisco-iq-setup .ciq-status[data-kind="success"] {
+  color: #1a7f37;
+}
+
 #cisco-iq-setup [hidden] {
   display: none;
 }
